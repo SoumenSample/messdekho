@@ -4,10 +4,10 @@ const Booking = require('../models/Booking');
 const Payment = require('../models/Payment');
 const { AppError } = require('../middleware/errorHandler');
 
-const razorpay = new Razorpay({
-  key_id: process.env.RAZORPAY_KEY_ID,
-  key_secret: process.env.RAZORPAY_KEY_SECRET,
-});
+const isRazorpayConfigured = !!(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET);
+const razorpay = isRazorpayConfigured
+  ? new Razorpay({ key_id: process.env.RAZORPAY_KEY_ID, key_secret: process.env.RAZORPAY_KEY_SECRET })
+  : null;
 
 // Helper to generate invoice number
 const generateInvoice = () => {
@@ -32,6 +32,13 @@ const monthsBetween = (d1, d2) => {
 // ============================================
 exports.createOrder = async (req, res, next) => {
   try {
+    if (!isRazorpayConfigured) {
+      return res.status(503).json({
+        status: 'error',
+        message: 'Online payment is currently under maintenance. Please use the demo payment option.',
+      });
+    }
+
     const { bookingId, paymentType } = req.body;
 
     if (!bookingId || !paymentType) {
@@ -334,6 +341,12 @@ exports.getPaymentSummary = async (req, res, next) => {
 // GET RAZORPAY KEY
 // ============================================
 exports.getKey = async (req, res) => {
+  if (!isRazorpayConfigured) {
+    return res.status(503).json({
+      status: 'error',
+      message: 'Online payment is currently under maintenance. Please use the demo payment option.',
+    });
+  }
   res.status(200).json({
     status: 'success',
     data: { keyId: process.env.RAZORPAY_KEY_ID },
